@@ -204,6 +204,11 @@ st_findleaks() {
 st_ktest() {
 	f=build/lkpi_ktest/$OBJDIR/lkpi_ktest
 	[ -f "$f" ] || { echo "$f not built"; return 1; }
+	if [ -n "${LKPI_KTEST_ONLY:-}" ]; then
+		# Bisect mode: run only suite N (lkpi_ktest_only is read at module load).
+		echo "set lkpi_ktest:lkpi_ktest_only = $LKPI_KTEST_ONLY" >> /etc/system
+		echo "ktest: only suite $LKPI_KTEST_ONLY (/etc/system)"
+	fi
 	logmark
 	if ! $TO modload "$f"; then
 		echo "modload lkpi_ktest failed (EIO = a suite failed)"
@@ -267,10 +272,15 @@ stage install R st_install
 if [ $req_fail = 0 ]; then
 	stage kpi-load R st_kpi_load
 	stage kpi-cycle R st_kpi_cycle
-	stage findleaks I st_findleaks
-	stage ktest I st_ktest
-	stage gfx-misc I st_gfx_misc
-	stage i915 I st_i915
+	if [ -n "${LKPI_KTEST_ONLY:-}" ]; then
+		# Bisect mode: only the one ktest suite, nothing else.
+		stage ktest R st_ktest
+	else
+		stage findleaks I st_findleaks
+		stage ktest I st_ktest
+		stage gfx-misc I st_gfx_misc
+		stage i915 I st_i915
+	fi
 fi
 echo "== [-] toy: skipped (no QEMU edu device in the CI VM)"
 echo "== load test summary (kind result stage; R = required)"

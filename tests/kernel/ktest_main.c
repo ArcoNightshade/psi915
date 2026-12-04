@@ -47,6 +47,14 @@ static const struct {
 	LKPI_KTEST_SUITES(LKPI_KTEST_ENTRY)
 };
 
+/*
+ * Bisecting aid: -1 runs every suite; N >= 0 runs only suite N (index into
+ * the table above). Set it before loading with
+ *   set lkpi_ktest:lkpi_ktest_only = N
+ * in /etc/system (applied by krtld when the module is loaded).
+ */
+int lkpi_ktest_only = -1;
+
 static struct modlmisc lkpi_ktest_modlmisc = {
 	&mod_miscops,
 	"LinuxKPI kernel tests " LINUXKPI_RELEASE
@@ -65,6 +73,10 @@ lkpi_ktest_run(void)
 	int failed = 0;
 
 	for (i = 0; i < n; i++) {
+		if (lkpi_ktest_only >= 0 && (int)i != lkpi_ktest_only)
+			continue;
+		cmn_err(CE_CONT, "lkpi_ktest: running suite %u (%s)\n", i,
+		    lkpi_ktest_suites[i].name);
 		if (lkpi_ktest_suites[i].fn() != 0) {
 			cmn_err(CE_WARN, "lkpi_ktest: suite %s FAILED",
 			    lkpi_ktest_suites[i].name);

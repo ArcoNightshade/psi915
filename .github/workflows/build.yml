@@ -84,3 +84,29 @@ jobs:
           name: modules-${{ matrix.os }}
           path: out
           if-no-files-found: warn
+
+  # Bisect the in-kernel test suites: one disposable OmniOS VM per suite, so
+  # the job whose VM stops responding names the suite that kills the kernel.
+  ktest:
+    name: ktest suite ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    env:
+      LKPI_KTEST_ONLY: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run suite in OmniOS
+        uses: vmactions/omnios-vm@v1.3.8
+        with:
+          mem: 6144
+          envs: 'LKPI_KTEST_ONLY'
+          cache-after-prepare: true
+          prepare: |
+            pkg install build-essential || pkg install developer/gcc14 developer/build/gnu-make system/header
+          run: |
+            sh ci/illumos-build.sh
