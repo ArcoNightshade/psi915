@@ -60,10 +60,21 @@ static const char *harness_current;
 
 #define	TEST(name)	static void test_##name(void)
 
+/*
+ * Bisecting aid: -DLKPI_KTEST_TEST_ONLY=K runs only the K-th RUN() of a
+ * suite (0-based); the default (-1) runs all of them.
+ */
+#ifndef LKPI_KTEST_TEST_ONLY
+#define	LKPI_KTEST_TEST_ONLY	(-1)
+#endif
 #define	RUN(name) do {							\
 	int __before = harness_failures;				\
 	harness_current = #name;					\
 	harness_tests++;						\
+	if (LKPI_KTEST_TEST_ONLY >= 0 &&				\
+	    harness_tests - 1 != LKPI_KTEST_TEST_ONLY)			\
+		break;							\
+	harness_out("running %s\n", #name);				\
 	test_##name();							\
 	harness_out("%-4s %s\n",					\
 	    harness_failures == __before ? "ok" : "FAIL", #name);	\

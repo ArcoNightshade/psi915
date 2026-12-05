@@ -85,27 +85,27 @@ jobs:
           path: out
           if-no-files-found: warn
 
-  # Bisect the in-kernel test suites: one disposable OmniOS VM per suite, so
-  # the job whose VM stops responding names the suite that kills the kernel.
+  # Bisect inside the suite that killed the VM (suite 12 = sched): one
+  # disposable OmniOS VM per test of that suite.
   ktest:
-    name: ktest suite ${{ matrix.suite }}
+    name: ktest sched test ${{ matrix.test }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        # 99 selects no suite: the module loads and runs nothing (isolates module load from the tests)
-        suite: [99, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        test: [0, 1, 2, 3, 4, 5, 6, 7]
     env:
-      LKPI_KTEST_ONLY: ${{ matrix.suite }}
+      LKPI_KTEST_ONLY: 12
+      LKPI_KTEST_TEST: ${{ matrix.test }}
     steps:
       - uses: actions/checkout@v7
-      - name: Run suite in OmniOS
+      - name: Run test in OmniOS
         uses: vmactions/omnios-vm@v1.3.8
         with:
           mem: 6144
-          envs: 'LKPI_KTEST_ONLY'
+          envs: 'LKPI_KTEST_ONLY LKPI_KTEST_TEST'
           cache-after-prepare: true
           prepare: |
             pkg install build-essential || pkg install developer/gcc14 developer/build/gnu-make system/header
