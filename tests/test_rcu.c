@@ -10,6 +10,7 @@
  * use-after-free, which the reader/updater stress tests rely on.
  */
 
+#include <linux/sched.h>
 #include <linux/kernel.h>
 #include <linux/rcupdate.h>
 #include <linux/rculist.h>
@@ -272,6 +273,16 @@ rcu_list_thread(void *arg)
 		}
 		rcu_read_unlock();
 		atomic_long_inc(&r_lookups);
+#ifdef LKPI_KTEST
+		/*
+		 * Kernel threads of the system class are not time-sliced: a
+		 * spinning reader starves the updater (and the whole VM) on a
+		 * small machine. Sleep briefly so everything else runs.
+		 */
+		lkpi_plat_sleep_ns(20000);
+#else
+		cond_resched();
+#endif
 	} while (!atomic_read(&r_stop));
 }
 

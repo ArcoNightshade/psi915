@@ -214,7 +214,20 @@ signal_pending_state(unsigned int state, struct task_struct *t)
 #define	disallow_signal(sig)		do { } while (0)
 
 /* Fully preemptive kernel: rescheduling points are free. */
-#define	cond_resched()			((int)0)
+/*
+ * Give up the CPU. illumos system-class kernel threads are not time-sliced,
+ * so a Linux loop that relies on cond_resched() to let others run would
+ * otherwise starve the machine (CI: spinning RCU readers hung the VM).
+ * kpreempt(KPREEMPT_SYNC) lets threads of the same or higher priority run;
+ * lower-priority work needs a real sleep (msleep/schedule_timeout).
+ */
+static inline int
+cond_resched(void)
+{
+	if (!lkpi_plat_in_interrupt())
+		lkpi_plat_yield();
+	return (0);
+}
 #define	cond_resched_lock(l)		((int)0)
 #define	cond_resched_rcu()		do { } while (0)
 #define	need_resched()			(false)
