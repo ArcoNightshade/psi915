@@ -23,6 +23,8 @@
  */
 
 #include <sys/types.h>
+#include <sys/param.h>
+#include <sys/atomic.h>
 #include <sys/proc.h>
 #include <sys/user.h>
 #include <sys/signal.h>
@@ -234,3 +236,95 @@ lkpi_plat_privileged(void)
 }
 
 #endif /* LINUXKPI_ILLUMOS_KERNEL */
+
+/*
+ * Page-aligned allocations (lkpi_plat_alloc_pgaligned): one kmem cache per
+ * power-of-two size from 4 KiB to 64 KiB, created lazily with PAGESIZE
+ * alignment (kmem_alloc gives no such guarantee). Bigger sizes use
+ * kmem_alloc, which hands out whole pages from vmem. Caches go away in
+ * lkpi_plat_pgcache_fini() (module unload).
+ */
+#define	LKPI_PGCACHES	5		/* 4K 8K 16K 32K 64K */
+static kmem_cache_t *lkpi_pgcache[LKPI_PGCACHES];
+static kmutex_t lkpi_pgcache_lock;
+static int lkpi_pgcache_lock_ready;
+
+static kmem_cache_t *
+lkpi_pgcache_get(size_t size)
+{
+	unsigned int i = 0;
+	size_t sz = PAGESIZE;
+	char name[32];
+	kmem_cache_t *c;
+
+	while (sz < size && i < LKPI_PGCACHES - 1) {
+		sz <<= 1;
+		i++;
+	}
+	if (sz != size)
+		return (NULL);
+	if ((c = lkpi_pgcache[i]) != NULL)
+		return (c);
+	mutex_enter(&lkpi_pgcache_lock);
+	if ((c = lkpi_pgcache[i]) == NULL) {
+		(void) snprintf(name, sizeof (name), "lkpi_pg_%lu",
+		    (unsigned long)sz);
+		c = kmem_cache_create(name, sz, PAGESIZE, NULL, NULL, NULL,
+		    NULL, NULL, 0);
+		membar_producer();
+		lkpi_pgcache[i] = c;
+	}
+	mutex_exit(&lkpi_pgcache_lock);
+	return (c);
+}
+
+void
+lkpi_plat_pgcache_init(void)
+{
+	mutex_init(&lkpi_pgcache_lock, NULL, MUTEX_DEFAULT, NULL);
+	lkpi_pgcache_lock_ready = 1;
+}
+
+void *
+lkpi_plat_alloc_pgaligned(size_t size, int flags)
+{
+	kmem_cache_t *c;
+	void *p;
+
+	c = size <= 65536 ? lkpi_pgcache_get(size) : NULL;
+	p = c != NULL ? kmem_cache_alloc(c, __lkpi_plat_kmflag(flags)) :
+	    kmem_alloc(size, __lkpi_plat_kmflag(flags));
+	if (p != NULL && ((uintptr_t)p & (PAGESIZE - 1)) != 0) {
+		lkpi_plat_free_pgaligned(p, size);
+		return (NULL);
+	}
+	return (p);
+}
+
+void
+lkpi_plat_free_pgaligned(void *p, size_t size)
+{
+	kmem_cache_t *c = size <= 65536 ? lkpi_pgcache_get(size) : NULL;
+
+	if (c != NULL)
+		kmem_cache_free(c, p);
+	else
+		kmem_free(p, size);
+}
+
+void
+lkpi_plat_pgcache_fini(void)
+{
+	unsigned int i;
+
+	for (i = 0; i < LKPI_PGCACHES; i++) {
+		if (lkpi_pgcache[i] != NULL) {
+			kmem_cache_destroy(lkpi_pgcache[i]);
+			lkpi_pgcache[i] = NULL;
+		}
+	}
+	if (lkpi_pgcache_lock_ready) {
+		mutex_destroy(&lkpi_pgcache_lock);
+		lkpi_pgcache_lock_ready = 0;
+	}
+}

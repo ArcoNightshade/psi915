@@ -15,6 +15,8 @@
 #define	_LINUXKPI_SUBSYS_H_
 
 /* RCU callback thread (src/linux_rcu.c). 0 on success. */
+int lkpi_slab_init(void);
+void lkpi_slab_fini(void);
 int lkpi_rcu_init(void);
 /* Waits for pending call_rcu() callbacks, then stops the thread. */
 void lkpi_rcu_fini(void);

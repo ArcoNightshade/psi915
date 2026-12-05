@@ -404,16 +404,17 @@ lkpi_plat_alloc(size_t size, int flags)
 }
 
 /*
- * Page-aligned allocation of size (a multiple of PAGESIZE): kmem_alloc
- * caches for multiples of PAGESIZE are created page aligned
- * (kmem_alloc_caches_create), and oversize allocations come from vmem in
- * whole pages. The caller checks the alignment anyway.
+ * Page-aligned allocation of size (a multiple of PAGESIZE) and its free.
+ * kmem_alloc() does NOT guarantee page alignment for page-multiple sizes
+ * (seen on OpenIndiana, docs/13 F2 follow-up), so sizes up to 64 KiB come
+ * from dedicated caches created with PAGESIZE alignment; larger ones come
+ * from kmem_alloc (vmem, whole pages). NULL if the result is not aligned.
+ * Free with lkpi_plat_free_pgaligned(p, size). plat_illumos.c.
  */
-static inline void *
-lkpi_plat_alloc_pgaligned(size_t size, int flags)
-{
-	return (kmem_alloc(size, __lkpi_plat_kmflag(flags)));
-}
+void *lkpi_plat_alloc_pgaligned(size_t size, int flags);
+void lkpi_plat_free_pgaligned(void *p, size_t size);
+void lkpi_plat_pgcache_init(void);
+void lkpi_plat_pgcache_fini(void);
 
 static inline void *
 lkpi_plat_zalloc(size_t size, int flags)

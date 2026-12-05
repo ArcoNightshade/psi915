@@ -517,6 +517,23 @@ lkpi_plat_alloc_pgaligned(size_t size, int flags)
 	return (aligned_alloc(4096, size));
 }
 
+static inline void
+lkpi_plat_free_pgaligned(void *p, size_t size)
+{
+	(void) size;
+	free(p);
+}
+
+static inline void
+lkpi_plat_pgcache_init(void)
+{
+}
+
+static inline void
+lkpi_plat_pgcache_fini(void)
+{
+}
+
 static inline void *
 lkpi_plat_zalloc(size_t size, int flags)
 {

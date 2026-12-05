@@ -42,6 +42,7 @@ static const struct {
 	int	(*init)(void);
 	void	(*fini)(void);
 } lkpi_subsys[] = {
+	{ lkpi_slab_init, lkpi_slab_fini },	/* first up, last down */
 	{ lkpi_sched_init, lkpi_sched_fini_last },
 	{ lkpi_rcu_init, lkpi_rcu_fini },
 	{ lkpi_timer_init, lkpi_timer_fini },

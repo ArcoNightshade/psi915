@@ -96,7 +96,7 @@ lkpi_alloc_hdr(size_t size, gfp_t gfp, size_t limit)
 		    xa_err(xa_store(&lkpi_kmalloc_big, (uintptr_t)raw >>
 		    PAGE_SHIFT, xa_mk_value(size >> PAGE_SHIFT), gfp)) != 0) {
 			WARN_ON_ONCE(((uintptr_t)raw & (PAGE_SIZE - 1)) != 0);
-			lkpi_plat_free(raw, size);
+			lkpi_plat_free_pgaligned(raw, size);
 			return (NULL);
 		}
 		if (gfp & __GFP_ZERO)
@@ -161,7 +161,7 @@ kfree(const void *p)
 	if (big != 0) {
 		(void) xa_erase(&lkpi_kmalloc_big, (uintptr_t)p >> PAGE_SHIFT);
 		atomic_long_dec(&lkpi_kmalloc_live);
-		lkpi_plat_free((void *)(uintptr_t)p, big);
+		lkpi_plat_free_pgaligned((void *)(uintptr_t)p, big);
 		return;
 	}
 	h = lkpi_hdr(p);
@@ -450,4 +450,18 @@ unsigned int
 lkpi_kmem_cache_size(struct kmem_cache *cache)
 {
 	return (LKPI_KC(cache)->size);
+}
+
+/* Subsystem hooks (linuxkpi_mod.c): the page-aligned caches go with the module. */
+int
+lkpi_slab_init(void)
+{
+	lkpi_plat_pgcache_init();
+	return (0);
+}
+
+void
+lkpi_slab_fini(void)
+{
+	lkpi_plat_pgcache_fini();
 }

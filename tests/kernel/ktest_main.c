@@ -14,8 +14,8 @@
  *
  *   lkpi_ktest: 15 suites, 0 failed
  *
- * If any suite fails, _init returns EIO so the module does not stay
- * loaded; otherwise unload it with modunload. Intended to run on a DEBUG
+ * The module always stays loaded (failures are in the summary line and in
+ * lkpi_ktest_failed); unload it with modunload. Intended to run on a DEBUG
  * kernel with "set kmem_flags=0xf" in /etc/system (buffer auditing,
  * redzones, deadbeef/baddcafe patterns) and with lockstat/DTrace
  * available. Depends on misc/linuxkpi, which must be installed.
@@ -91,11 +91,18 @@ lkpi_ktest_run(void)
 	return (failed);
 }
 
+/*
+ * Failures are reported through the "N suites, M failed" line and the
+ * lkpi_ktest_failed counter; the module still installs. Returning EIO made
+ * krtld tear a half-initialised module down, which killed OmniOS VMs in CI
+ * when a test failed after it had used kernel threads (docs/12).
+ */
+int lkpi_ktest_failed;
+
 int
 _init(void)
 {
-	if (lkpi_ktest_run() != 0)
-		return (EIO);
+	lkpi_ktest_failed = lkpi_ktest_run();
 	return (mod_install(&lkpi_ktest_modlinkage));
 }
 
