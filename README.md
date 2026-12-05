@@ -126,3 +126,5 @@ rem_drv lkpi_toy
 | docs/09-userland-stack.md | Userspace stack needs, distro gap list, uAPI conformance results |
 | docs/10-mmap-dmabuf-design.md | devmap GEM mmap, dma-buf/PRIME fds, DRM chardev glue design |
 | docs/11-integration-notes.md | Module graph, load order, i915 attach glue, console handoff, cross-owner requests |
+| docs/14-bringup-runbook.md | Staged first bring-up on the laptop, with recovery and what to send back |
+| docs/15-review-pass3.md | Third review: GT/GEM/display bring-up findings |
