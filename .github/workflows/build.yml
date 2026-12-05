@@ -34,6 +34,9 @@ jobs:
     name: ${{ matrix.os }} kernel modules
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # pace the in-kernel suites so the streamed kernel log shows the suite a dying kernel was in
+      LKPI_KTEST_PACE: 1500
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +48,7 @@ jobs:
         uses: vmactions/omnios-vm@v1.3.8
         with:
           mem: 6144
+          envs: 'LKPI_KTEST_PACE'
           cache-after-prepare: true
           prepare: |
             pkg install build-essential || pkg install developer/gcc14 developer/build/gnu-make system/header
@@ -55,6 +59,7 @@ jobs:
         uses: vmactions/openindiana-vm@v1.2.0
         with:
           mem: 6144
+          envs: 'LKPI_KTEST_PACE'
           cache-after-prepare: true
           prepare: |
             pkg install build-essential || pkg install developer/gcc-13 developer/build/gnu-make system/header

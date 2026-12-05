@@ -28,6 +28,8 @@
 #include <sys/modctl.h>
 #include <sys/cmn_err.h>
 #include <sys/errno.h>
+#include <sys/ddi.h>
+#include <sys/sunddi.h>
 
 #include <linuxkpi/version.h>
 
@@ -54,6 +56,9 @@ static const struct {
  * /etc/system only works at boot (the set list is parsed once), so it cannot
  * select a suite for a module that is loaded later.
  */
+#ifndef KTEST_PACE_MS
+#define	KTEST_PACE_MS	0
+#endif
 #ifndef KTEST_ONLY_DEFAULT
 #define	KTEST_ONLY_DEFAULT	(-1)
 #endif
@@ -81,6 +86,10 @@ lkpi_ktest_run(void)
 			continue;
 		cmn_err(CE_CONT, "lkpi_ktest: running suite %u (%s)\n", i,
 		    lkpi_ktest_suites[i].name);
+#if KTEST_PACE_MS > 0
+		/* CI: let a log watcher see the name before the suite can crash. */
+		delay(drv_usectohz(KTEST_PACE_MS * 1000));
+#endif
 		if (lkpi_ktest_suites[i].fn() != 0) {
 			cmn_err(CE_WARN, "lkpi_ktest: suite %s FAILED",
 			    lkpi_ktest_suites[i].name);
