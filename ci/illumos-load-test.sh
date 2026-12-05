@@ -210,7 +210,7 @@ st_ktest() {
 		echo "ktest: rebuilding with only suite $LKPI_KTEST_ONLY"
 		rm -f build/lkpi_ktest/$OBJDIR/ktest_main.o build/lkpi_ktest/$OBJDIR/lkpi_ktest
 		rm -f build/lkpi_ktest/$OBJDIR/*.o
-		gmake -C build/lkpi_ktest EXTRA_CFLAGS="-DKTEST_ONLY_DEFAULT=$LKPI_KTEST_ONLY -DLKPI_KTEST_TEST_ONLY=${LKPI_KTEST_TEST:--1}" >/dev/null 2>"$work/ktest.rebuild" ||
+		gmake -C build/lkpi_ktest EXTRA_CFLAGS="-DKTEST_ONLY_DEFAULT=$LKPI_KTEST_ONLY -DLKPI_KTEST_TEST_ONLY=${LKPI_KTEST_TEST:--1} ${LKPI_KTEST_STEP:+-DLKPI_KTEST_STEP=$LKPI_KTEST_STEP}" >/dev/null 2>"$work/ktest.rebuild" ||
 		    { echo "rebuild failed"; tail -5 "$work/ktest.rebuild"; return 1; }
 	fi
 	logmark

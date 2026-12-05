@@ -85,27 +85,29 @@ jobs:
           path: out
           if-no-files-found: warn
 
-  # Bisect inside the suite that killed the VM (suite 12 = sched): one
-  # disposable OmniOS VM per test of that suite.
+  # Bisect inside the test that killed the VM (suite 12 = sched, test 0 =
+  # current_identity): stage 1 = obtain current on the modload thread,
+  # 2 = also the identity checks, 3 = also a kernel thread reading current.
   ktest:
-    name: ktest sched test ${{ matrix.test }}
+    name: ktest sched current_identity stage ${{ matrix.step }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        test: [0, 1, 2, 3, 4, 5, 6, 7]
+        step: [1, 2, 3]
     env:
       LKPI_KTEST_ONLY: 12
-      LKPI_KTEST_TEST: ${{ matrix.test }}
+      LKPI_KTEST_TEST: 0
+      LKPI_KTEST_STEP: ${{ matrix.step }}
     steps:
       - uses: actions/checkout@v7
-      - name: Run test in OmniOS
+      - name: Run stage in OmniOS
         uses: vmactions/omnios-vm@v1.3.8
         with:
           mem: 6144
-          envs: 'LKPI_KTEST_ONLY LKPI_KTEST_TEST'
+          envs: 'LKPI_KTEST_ONLY LKPI_KTEST_TEST LKPI_KTEST_STEP'
           cache-after-prepare: true
           prepare: |
             pkg install build-essential || pkg install developer/gcc14 developer/build/gnu-make system/header

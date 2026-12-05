@@ -40,6 +40,12 @@ TEST(current_identity)
 	struct task_struct *a = current, *b = current;
 	int live;
 
+#ifdef LKPI_KTEST_STEP
+	/* Bisecting aid (CI): stop after stage LKPI_KTEST_STEP of this test. */
+	cmn_err(CE_CONT, "sched: current obtained\n");
+	if (LKPI_KTEST_STEP == 1)
+		return;
+#endif
 	CHECK(a != NULL);
 	CHECK(a == b);
 	CHECK(a->__state == TASK_RUNNING);
@@ -54,6 +60,11 @@ TEST(current_identity)
 	CHECK(in_task());
 	CHECK(!in_interrupt());
 
+#ifdef LKPI_KTEST_STEP
+	cmn_err(CE_CONT, "sched: checks done\n");
+	if (LKPI_KTEST_STEP == 2)
+		return;
+#endif
 	live = atomic_read(&lkpi_task_live);
 	harness_run_threads(1, current_thread, NULL);
 	CHECK(seen_task != NULL);
