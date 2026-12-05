@@ -224,7 +224,7 @@ st_ktest() {
 	if [ -n "${LKPI_KTEST_ONLY:-}" ] || [ -n "${LKPI_KTEST_PACE:-}" ]; then
 		# Bisect mode: rebuild lkpi_ktest with the suite fixed at build time
 		# (/etc/system cannot do it: the set list is parsed once at boot).
-		echo "ktest: rebuilding with only suite $LKPI_KTEST_ONLY"
+		echo "ktest: rebuilding (only suite ${LKPI_KTEST_ONLY:--1}, pace ${LKPI_KTEST_PACE:-0} ms)"
 		rm -f build/lkpi_ktest/$OBJDIR/ktest_main.o build/lkpi_ktest/$OBJDIR/lkpi_ktest
 		rm -f build/lkpi_ktest/$OBJDIR/*.o
 		gmake -C build/lkpi_ktest EXTRA_CFLAGS="-DKTEST_ONLY_DEFAULT=${LKPI_KTEST_ONLY:--1} -DKTEST_PACE_MS=${LKPI_KTEST_PACE:-0} -DLKPI_KTEST_TEST_ONLY=${LKPI_KTEST_TEST:--1} ${LKPI_KTEST_STEP:+-DLKPI_KTEST_STEP=$LKPI_KTEST_STEP}" >/dev/null 2>"$work/ktest.rebuild" ||
@@ -271,11 +271,15 @@ st_gfx_misc() {
 st_i915() {
 	p=/usr/kernel/drv/amd64/i915
 	[ -f "$p" ] || { echo "i915 not installed (not built?)"; return 1; }
+	reg=0
 	if [ -f /kernel/drv/amd64/i915 ] || grep -q '^i915 ' /etc/name_to_major 2>/dev/null; then
-		echo "skipped: another i915 driver is registered in this VM (gfx-drm)"
-		return 0
+		# gfx-drm's i915 is registered in the VM image: leave add_drv/rem_drv
+		# alone and just load our module file by path (only _init runs: no
+		# device is bound; this is a disposable VM).
+		echo "another i915 is registered in this VM (gfx-drm): loading ours by path only"
+		reg=1
 	fi
-	add_drv -n i915 || { echo "add_drv -n i915 failed"; return 1; }
+	[ $reg = 1 ] || add_drv -n i915 || { echo "add_drv -n i915 failed"; return 1; }
 	ok=0
 	if load "$p"; then
 		modinfo | awk '$6 == "i915"' | sed 's/^/modinfo: /'
@@ -287,7 +291,7 @@ st_i915() {
 	for m in linuxkpi_gpl_g2 linuxkpi_drm linuxkpi_gpl_g1 linuxkpi; do
 		[ -n "$(modid "$m")" ] && { unload "$m" >/dev/null 2>&1 || true; }
 	done
-	rem_drv i915 || echo "rem_drv i915 failed"
+	[ $reg = 1 ] || rem_drv i915 || echo "rem_drv i915 failed"
 	return $ok
 }
 
