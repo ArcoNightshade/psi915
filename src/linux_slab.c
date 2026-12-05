@@ -40,15 +40,15 @@ struct lkpi_kmalloc_hdr {
 };
 
 /*
- * kmem_alloc() guarantees only 8-byte alignment, except that caches whose
- * size is a multiple of 16 are 16-byte aligned (KMEM_SECOND_ALIGN in
- * uts/common/os/kmem.c): round header+payload up to a multiple of 16 so the
- * payload keeps ARCH_KMALLOC_MINALIGN-style 16-byte alignment.
+ * kmem_alloc() does not reliably give 16-byte alignment (observed: 8-byte
+ * aligned results for 48- and 80-byte requests on OmniOS), so over-allocate
+ * by the header plus 16 bytes of slack, align the payload ourselves and
+ * keep the distance back to the allocation in the header's pad word.
  */
 static inline size_t
 lkpi_kmalloc_total(size_t size)
 {
-	return ((size + sizeof (struct lkpi_kmalloc_hdr) + 15) & ~(size_t)15);
+	return (size + 2 * sizeof (struct lkpi_kmalloc_hdr));
 }
 
 static DEFINE_XARRAY(lkpi_kmalloc_big);
@@ -124,10 +124,15 @@ lkpi_alloc_hdr(size_t size, gfp_t gfp, size_t limit)
 		raw = lkpi_plat_alloc(total, pf);
 	if (raw == NULL)
 		return (NULL);
-	h = (struct lkpi_kmalloc_hdr *)(void *)raw;
+	{
+		char *pl = (char *)(((uintptr_t)raw + sizeof (*h) + 15) &
+		    ~(uintptr_t)15);
+
+		h = (struct lkpi_kmalloc_hdr *)(void *)(pl - sizeof (*h));
+		h->pad = (uint32_t)(pl - raw);
+	}
 	h->size = size;
 	h->magic = LKPI_KMALLOC_MAGIC;
-	h->pad = 0;
 	atomic_long_inc(&lkpi_kmalloc_live);
 	return (h + 1);
 }
@@ -181,7 +186,8 @@ kfree(const void *p)
 		return;		/* leak rather than corrupt the allocator */
 	h->magic = LKPI_KMALLOC_FREED;
 	atomic_long_dec(&lkpi_kmalloc_live);
-	lkpi_plat_free(h, lkpi_kmalloc_total(h->size));
+	lkpi_plat_free((char *)(void *)(h + 1) - h->pad,
+	    lkpi_kmalloc_total(h->size));
 }
 
 void
