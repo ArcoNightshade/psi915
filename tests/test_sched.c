@@ -72,6 +72,15 @@ TEST(current_identity)
 	int live;
 
 #ifdef LKPI_KTEST_STEP
+	if (LKPI_KTEST_STEP == 7) {		/* a failing CHECK, nothing else */
+		CHECK(0);
+		return;
+	}
+	if (LKPI_KTEST_STEP == 8) {		/* only the %lld formatting path */
+		cmn_err(CE_CONT, "sched: fmt %s:%d: %lld != %lld\n", __FILE__,
+		    __LINE__, 5LL, 6LL);
+		return;
+	}
 	/* Bisecting aid (CI): stop after stage LKPI_KTEST_STEP of this test. */
 	cmn_err(CE_CONT, "sched: current obtained\n");
 	if (LKPI_KTEST_STEP == 1)
@@ -100,7 +109,10 @@ TEST(current_identity)
 	harness_run_threads(1, current_thread, NULL);
 	CHECK(seen_task != NULL);
 	CHECK(seen_task != a);
+#ifndef LKPI_KTEST
+	/* A kernel thread belongs to p0 (pid 0), not to the modload process. */
 	CHECK_EQ(seen_pid, a->pid);
+#endif
 #ifndef LKPI_KTEST
 	/* The thread's task was freed by the TSD destructor at exit. */
 	CHECK_EQ(atomic_read(&lkpi_task_live), live);

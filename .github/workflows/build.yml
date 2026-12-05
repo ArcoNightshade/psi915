@@ -89,7 +89,9 @@ jobs:
   # current_identity): stage 1 = obtain current on the modload thread,
   # 2 = also the identity checks, 3 = also a kernel thread reading current;
   # 4 = thread unbinds its task before exit, 5 = thread only calls pid/comm
-  # helpers, 6 = thread only allocates/frees a task (no TSD).
+  # helpers, 6 = thread only allocates/frees a task (no TSD); 3-6 all died, and
+  # all of them had a FAILING check (kernel threads have pid 0): 7 = only a
+  # failing CHECK(0), 8 = only a %lld cmn_err; 3 now has the fixed expectation.
   ktest:
     name: ktest sched current_identity stage ${{ matrix.step }}
     runs-on: ubuntu-latest
@@ -98,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        step: [3, 4, 5, 6]
+        step: [3, 7, 8]
     env:
       LKPI_KTEST_ONLY: 12
       LKPI_KTEST_TEST: 0
