@@ -17,6 +17,9 @@
 #include <linux/ktime.h>
 #include <linux/atomic.h>
 #include <linux/hash.h>
+#ifdef LKPI_KTEST_STEP
+#include <linuxkpi/subsys.h>
+#endif
 
 #include "harness.h"
 
@@ -28,8 +31,36 @@ static int seen_pid;
 static void
 current_thread(void *arg)
 {
-	struct task_struct *t = current;
+	struct task_struct *t;
 
+#ifdef LKPI_KTEST_STEP
+	/* Bisecting aids (CI): what in a kernel thread's `current` kills the VM? */
+	if (LKPI_KTEST_STEP == 5) {		/* only pid/comm helpers */
+		char b[16];
+
+		seen_pid = lkpi_plat_getpid();
+		lkpi_plat_getcomm(b, sizeof (b));
+		cmn_err(CE_CONT, "sched: kthread pid %d comm %s\n", seen_pid, b);
+		return;
+	}
+	if (LKPI_KTEST_STEP == 6) {		/* allocate/free a task, no TSD */
+		t = lkpi_task_alloc();
+		cmn_err(CE_CONT, "sched: kthread task allocated\n");
+		lkpi_task_free(t);
+		cmn_err(CE_CONT, "sched: kthread task freed\n");
+		return;
+	}
+	if (LKPI_KTEST_STEP == 4) {		/* current, then unbind before exit */
+		t = current;
+		seen_task = t;
+		seen_pid = t->pid;
+		cmn_err(CE_CONT, "sched: kthread has current, unbinding\n");
+		lkpi_task_unbind();
+		cmn_err(CE_CONT, "sched: kthread unbound\n");
+		return;
+	}
+#endif
+	t = current;
 	(void) arg;
 	seen_task = t;
 	seen_pid = t->pid;

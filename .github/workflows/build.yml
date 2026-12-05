@@ -87,7 +87,9 @@ jobs:
 
   # Bisect inside the test that killed the VM (suite 12 = sched, test 0 =
   # current_identity): stage 1 = obtain current on the modload thread,
-  # 2 = also the identity checks, 3 = also a kernel thread reading current.
+  # 2 = also the identity checks, 3 = also a kernel thread reading current;
+  # 4 = thread unbinds its task before exit, 5 = thread only calls pid/comm
+  # helpers, 6 = thread only allocates/frees a task (no TSD).
   ktest:
     name: ktest sched current_identity stage ${{ matrix.step }}
     runs-on: ubuntu-latest
@@ -96,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        step: [1, 2, 3]
+        step: [3, 4, 5, 6]
     env:
       LKPI_KTEST_ONLY: 12
       LKPI_KTEST_TEST: 0
