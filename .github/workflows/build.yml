@@ -89,3 +89,30 @@ jobs:
           name: modules-${{ matrix.os }}
           path: out
           if-no-files-found: warn
+
+  # Bisect the RCU suite after all earlier suites ran (in a full run the VM
+  # dies at the start of suite 10, rcu; alone, the suite passes): one OmniOS
+  # VM per RCU test, earlier suites included, later ones included.
+  ktest-rcu:
+    name: ktest rcu test ${{ matrix.test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    env:
+      LKPI_KTEST_RCU: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run in OmniOS
+        uses: vmactions/omnios-vm@v1.3.8
+        with:
+          mem: 6144
+          envs: 'LKPI_KTEST_RCU'
+          cache-after-prepare: true
+          prepare: |
+            pkg install build-essential || pkg install developer/gcc14 developer/build/gnu-make system/header
+          run: |
+            sh ci/illumos-build.sh

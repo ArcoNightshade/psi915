@@ -453,18 +453,33 @@ TEST(fini_and_restart)
 #endif
 }
 
+/*
+ * CI bisect aid: -DLKPI_KTEST_RCU_ONLY=K runs only the K-th test of this
+ * suite (0-based); default (-1) runs all.
+ */
+#ifndef LKPI_KTEST_RCU_ONLY
+#define	LKPI_KTEST_RCU_ONLY	(-1)
+#endif
+static int rcu_sel_idx;
+#define	RUN_SEL(t) do {							\
+	if (LKPI_KTEST_RCU_ONLY < 0 || LKPI_KTEST_RCU_ONLY == rcu_sel_idx) \
+		RUN(t);							\
+	rcu_sel_idx++;							\
+} while (0)
+
 LKPI_SUITE(rcu)
 {
-	RUN(read_lock_nesting);
-	RUN(synchronize_inside_reader_warns);
-	RUN(synchronize_waits_for_reader);
-	RUN(poll_state);
-	RUN(poll_state_with_reader);
-	RUN(call_rcu_and_barrier);
-	RUN(rcu_list_stress);
-	RUN(rcu_list_stress_overflow_slots);
-	RUN(rculist_api);
-	RUN(pointer_publication);
-	RUN(slab_typesafe_by_rcu);
-	RUN(fini_and_restart);
+	rcu_sel_idx = 0;
+	RUN_SEL(read_lock_nesting);
+	RUN_SEL(synchronize_inside_reader_warns);
+	RUN_SEL(synchronize_waits_for_reader);
+	RUN_SEL(poll_state);
+	RUN_SEL(poll_state_with_reader);
+	RUN_SEL(call_rcu_and_barrier);
+	RUN_SEL(rcu_list_stress);
+	RUN_SEL(rcu_list_stress_overflow_slots);
+	RUN_SEL(rculist_api);
+	RUN_SEL(pointer_publication);
+	RUN_SEL(slab_typesafe_by_rcu);
+	RUN_SEL(fini_and_restart);
 }

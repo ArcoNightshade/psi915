@@ -221,13 +221,13 @@ watch_klog() {
 st_ktest() {
 	f=build/lkpi_ktest/$OBJDIR/lkpi_ktest
 	[ -f "$f" ] || { echo "$f not built"; return 1; }
-	if [ -n "${LKPI_KTEST_ONLY:-}" ] || [ -n "${LKPI_KTEST_PACE:-}" ]; then
+	if [ -n "${LKPI_KTEST_ONLY:-}" ] || [ -n "${LKPI_KTEST_PACE:-}" ] || [ -n "${LKPI_KTEST_RCU:-}" ]; then
 		# Bisect mode: rebuild lkpi_ktest with the suite fixed at build time
 		# (/etc/system cannot do it: the set list is parsed once at boot).
 		echo "ktest: rebuilding (only suite ${LKPI_KTEST_ONLY:--1}, pace ${LKPI_KTEST_PACE:-0} ms)"
 		rm -f build/lkpi_ktest/$OBJDIR/ktest_main.o build/lkpi_ktest/$OBJDIR/lkpi_ktest
 		rm -f build/lkpi_ktest/$OBJDIR/*.o
-		gmake -C build/lkpi_ktest EXTRA_CFLAGS="-DKTEST_ONLY_DEFAULT=${LKPI_KTEST_ONLY:--1} -DKTEST_PACE_MS=${LKPI_KTEST_PACE:-0} -DLKPI_KTEST_TEST_ONLY=${LKPI_KTEST_TEST:--1} ${LKPI_KTEST_STEP:+-DLKPI_KTEST_STEP=$LKPI_KTEST_STEP}" >/dev/null 2>"$work/ktest.rebuild" ||
+		gmake -C build/lkpi_ktest EXTRA_CFLAGS="-DKTEST_ONLY_DEFAULT=${LKPI_KTEST_ONLY:--1} -DKTEST_PACE_MS=${LKPI_KTEST_PACE:-0} -DLKPI_KTEST_TEST_ONLY=${LKPI_KTEST_TEST:--1} -DLKPI_KTEST_RCU_ONLY=${LKPI_KTEST_RCU:--1} ${LKPI_KTEST_STEP:+-DLKPI_KTEST_STEP=$LKPI_KTEST_STEP}" >/dev/null 2>"$work/ktest.rebuild" ||
 		    { echo "rebuild failed"; tail -5 "$work/ktest.rebuild"; return 1; }
 	fi
 	logmark
