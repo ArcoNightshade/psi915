@@ -201,6 +201,23 @@ st_findleaks() {
 	return 0
 }
 
+# Stream new kernel log lines to the console while a slow/dangerous step
+# runs (the suites log via cmn_err, which is otherwise only visible after
+# modload returns; if the kernel dies, whatever was streamed is all we get).
+watch_klog() {
+	n=$(klog | wc -l)
+	while :; do
+		klog > "$work/w.cur" 2>/dev/null
+		m=$(wc -l < "$work/w.cur")
+		if [ "$m" -gt "$n" ]; then
+			sed -n "$((n + 1)),${m}p" "$work/w.cur" |
+			    while IFS= read -r l; do echo "klog: $l"; done
+			n=$m
+		fi
+		sleep 1
+	done
+}
+
 st_ktest() {
 	f=build/lkpi_ktest/$OBJDIR/lkpi_ktest
 	[ -f "$f" ] || { echo "$f not built"; return 1; }
@@ -214,12 +231,17 @@ st_ktest() {
 		    { echo "rebuild failed"; tail -5 "$work/ktest.rebuild"; return 1; }
 	fi
 	logmark
+	watch_klog &
+	wpid=$!
 	if ! $TO modload "$f"; then
+		kill $wpid 2>/dev/null
 		echo "modload lkpi_ktest failed (EIO = a suite failed)"
 		lognew | egrep -i 'ktest|fail|linuxkpi' | tail -30
 		[ -n "$(modid linuxkpi)" ] && unload linuxkpi >/dev/null 2>&1
 		return 1
 	fi
+	sleep 2
+	kill $wpid 2>/dev/null
 	lognew > "$work/ktest.log"
 	egrep -i 'ktest|fail' "$work/ktest.log" | tail -30
 	ok=0
