@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         # 99 selects no suite: the module loads and runs nothing (isolates module load from the tests)
-        suite: [99, 0, 7, 12]
+        suite: [99, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     env:
       LKPI_KTEST_ONLY: ${{ matrix.suite }}
     steps:

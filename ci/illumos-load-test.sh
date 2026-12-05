@@ -205,9 +205,12 @@ st_ktest() {
 	f=build/lkpi_ktest/$OBJDIR/lkpi_ktest
 	[ -f "$f" ] || { echo "$f not built"; return 1; }
 	if [ -n "${LKPI_KTEST_ONLY:-}" ]; then
-		# Bisect mode: run only suite N (lkpi_ktest_only is read at module load).
-		echo "set lkpi_ktest:lkpi_ktest_only = $LKPI_KTEST_ONLY" >> /etc/system
-		echo "ktest: only suite $LKPI_KTEST_ONLY (/etc/system)"
+		# Bisect mode: rebuild lkpi_ktest with the suite fixed at build time
+		# (/etc/system cannot do it: the set list is parsed once at boot).
+		echo "ktest: rebuilding with only suite $LKPI_KTEST_ONLY"
+		rm -f build/lkpi_ktest/$OBJDIR/ktest_main.o build/lkpi_ktest/$OBJDIR/lkpi_ktest
+		gmake -C build/lkpi_ktest EXTRA_CFLAGS="-DKTEST_ONLY_DEFAULT=$LKPI_KTEST_ONLY" >/dev/null 2>"$work/ktest.rebuild" ||
+		    { echo "rebuild failed"; tail -5 "$work/ktest.rebuild"; return 1; }
 	fi
 	logmark
 	if ! $TO modload "$f"; then

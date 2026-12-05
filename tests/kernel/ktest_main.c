@@ -49,11 +49,15 @@ static const struct {
 
 /*
  * Bisecting aid: -1 runs every suite; N >= 0 runs only suite N (index into
- * the table above). Set it before loading with
- *   set lkpi_ktest:lkpi_ktest_only = N
- * in /etc/system (applied by krtld when the module is loaded).
+ * the table above). The default is fixed at build time with
+ *   -DKTEST_ONLY_DEFAULT=N (CI rebuilds the module per suite). Setting it in
+ * /etc/system only works at boot (the set list is parsed once), so it cannot
+ * select a suite for a module that is loaded later.
  */
-int lkpi_ktest_only = -1;
+#ifndef KTEST_ONLY_DEFAULT
+#define	KTEST_ONLY_DEFAULT	(-1)
+#endif
+int lkpi_ktest_only = KTEST_ONLY_DEFAULT;
 
 static struct modlmisc lkpi_ktest_modlmisc = {
 	&mod_miscops,
