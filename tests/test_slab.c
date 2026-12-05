@@ -189,6 +189,9 @@ TEST(dup_and_string)
 			/* page alignment from PAGE_SIZE up, 16 below */
 			size_t a = sz[k] >= PAGE_SIZE ? PAGE_SIZE : 16;
 
+			if (q == NULL || ((uintptr_t)q & (a - 1)) != 0)
+				harness_err("kmalloc(%zu) = %p, expected %zu-byte alignment\n",
+				    sz[k], (void *)q, a);
 			CHECK(q != NULL && ((uintptr_t)q & (a - 1)) == 0);
 			CHECK_EQ(ksize(q), sz[k]);
 			memset(q, 0xa5, sz[k]);
